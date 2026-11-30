@@ -1,0 +1,590 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidWeekKey(weekKey) {
+      return weekKey is string && weekKey.size() >= 7 && weekKey.size() <= 10 && weekKey.matches('^\\d{4}-W\\d{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // Single hardcoded admin account only
+    function isAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'eprotor@gmail.com';
+    }
+
+    function isNotWithdrawn(uid) {
+      return !exists(/databases/$(database)/documents/withdrawnMembers/$(uid));
+    }
+
+    // 3. Domain Validation Helpers (Seoul Foreigner Places, Reviews & Vouchers)
+    function isValidMember(data) {
+      return data.keys().hasAll(['uid', 'name', 'firstLoginAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'name', 'nationality', 'firstLoginAt', 'updatedAt']) &&
+        data.uid is string &&
+        isValidId(data.uid) &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 60 &&
+        (!data.keys().hasAny(['nationality']) || (data.nationality is string && data.nationality.size() >= 1 && data.nationality.size() <= 40)) &&
+        data.firstLoginAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWithdrawnMember(data) {
+      return data.keys().hasAll(['uid', 'name', 'withdrawnAt', 'withdrawnByUid']) &&
+        data.keys().hasOnly(['uid', 'name', 'withdrawnAt', 'withdrawnByUid']) &&
+        data.uid is string &&
+        isValidId(data.uid) &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 60 &&
+        data.withdrawnAt is timestamp &&
+        data.withdrawnByUid is string &&
+        isValidId(data.withdrawnByUid);
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'ownerName',
+          'authorName',
+          'nationality',
+          'districtId',
+          'districtName',
+          'placeName',
+          'rating',
+          'content',
+          'likesCount',
+          'isBestComment',
+          'bestAwardVoucherTitle',
+          'visibility',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid',
+          'ownerName',
+          'authorName',
+          'nationality',
+          'districtId',
+          'districtName',
+          'placeName',
+          'rating',
+          'content',
+          'likesCount',
+          'isBestComment',
+          'bestAwardVoucherTitle',
+          'visibility',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerUid is string &&
+        isValidId(data.ownerUid) &&
+        data.ownerName is string &&
+        data.ownerName.size() >= 1 &&
+        data.ownerName.size() <= 60 &&
+        data.authorName is string &&
+        data.authorName.size() >= 1 &&
+        data.authorName.size() <= 40 &&
+        data.nationality is string &&
+        data.nationality.size() >= 1 &&
+        data.nationality.size() <= 40 &&
+        data.districtId is string &&
+        isValidId(data.districtId) &&
+        data.districtId.size() <= 40 &&
+        data.districtName is string &&
+        data.districtName.size() >= 2 &&
+        data.districtName.size() <= 30 &&
+        data.placeName is string &&
+        data.placeName.size() >= 1 &&
+        data.placeName.size() <= 60 &&
+        data.rating is int &&
+        data.rating >= 1 &&
+        data.rating <= 5 &&
+        data.content is string &&
+        data.content.size() >= 5 &&
+        data.content.size() <= 500 &&
+        data.likesCount is int &&
+        data.likesCount >= 0 &&
+        data.likesCount <= 1000000 &&
+        data.isBestComment is bool &&
+        data.bestAwardVoucherTitle is string &&
+        data.bestAwardVoucherTitle.size() <= 80 &&
+        data.visibility is string &&
+        data.visibility == 'public' &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReviewLike(data) {
+      return data.keys().hasAll(['reviewId', 'userId', 'visibility', 'createdAt']) &&
+        data.keys().hasOnly(['reviewId', 'userId', 'visibility', 'createdAt']) &&
+        data.reviewId is string &&
+        isValidId(data.reviewId) &&
+        data.userId is string &&
+        isValidId(data.userId) &&
+        data.visibility is string &&
+        data.visibility == 'public' &&
+        data.createdAt is timestamp;
+    }
+
+    function isAllowedAttractionId(attractionId) {
+      return attractionId is string && (
+        attractionId == 'namsan-tower' ||
+        attractionId == 'lotte-tower' ||
+        attractionId == 'lotte-world' ||
+        attractionId == 'gyeongbokgung-hanbok'
+      );
+    }
+
+    function isValidVoucher(data) {
+      return data.keys().hasAll([
+          'reviewId',
+          'recipientUid',
+          'recipientName',
+          'attractionId',
+          'attractionName',
+          'districtName',
+          'discountLabel',
+          'voucherCode',
+          'status',
+          'issuedByUid',
+          'expiresDate',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'reviewId',
+          'recipientUid',
+          'recipientName',
+          'attractionId',
+          'attractionName',
+          'districtName',
+          'discountLabel',
+          'voucherCode',
+          'status',
+          'issuedByUid',
+          'expiresDate',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.reviewId is string &&
+        isValidId(data.reviewId) &&
+        data.recipientUid is string &&
+        isValidId(data.recipientUid) &&
+        data.recipientName is string &&
+        data.recipientName.size() >= 1 &&
+        data.recipientName.size() <= 60 &&
+        isAllowedAttractionId(data.attractionId) &&
+        data.attractionName is string &&
+        data.attractionName.size() >= 2 &&
+        data.attractionName.size() <= 60 &&
+        data.districtName is string &&
+        data.districtName.size() >= 2 &&
+        data.districtName.size() <= 30 &&
+        data.discountLabel is string &&
+        data.discountLabel.size() >= 2 &&
+        data.discountLabel.size() <= 30 &&
+        data.voucherCode is string &&
+        data.voucherCode.size() >= 6 &&
+        data.voucherCode.size() <= 30 &&
+        data.status is string &&
+        (data.status == 'active' || data.status == 'used') &&
+        data.issuedByUid is string &&
+        isValidId(data.issuedByUid) &&
+        data.expiresDate is string &&
+        data.expiresDate.size() == 10 &&
+        data.expiresDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Legacy Bakery Validation Helpers (retained for existing collections)
+    function isAllowedBreadId(breadId) {
+      return breadId is string && (
+        breadId == 'salt-butter' ||
+        breadId == 'wholewheat-loaf' ||
+        breadId == 'olive-ciabatta'
+      );
+    }
+
+    function isAllowedBreadName(breadName) {
+      return breadName is string && (
+        breadName == '버터 소금빵' ||
+        breadName == '아침 통밀 식빵' ||
+        breadName == '올리브 치아바타'
+      );
+    }
+
+    function isMatchingBreadPair(breadId, breadName, originalPrice) {
+      return (breadId == 'salt-butter' && breadName == '버터 소금빵' && originalPrice == 2800) ||
+        (breadId == 'wholewheat-loaf' && breadName == '아침 통밀 식빵' && originalPrice == 4800) ||
+        (breadId == 'olive-ciabatta' && breadName == '올리브 치아바타' && originalPrice == 3600);
+    }
+
+    function isDefaultPromoPreset(breadId, breadName, originalPrice, discountPrice, discountRate) {
+      return (breadId == 'salt-butter' && breadName == '버터 소금빵' && originalPrice == 2800 && discountPrice == 1900 && discountRate == 32) ||
+        (breadId == 'wholewheat-loaf' && breadName == '아침 통밀 식빵' && originalPrice == 4800 && discountPrice == 3300 && discountRate == 31) ||
+        (breadId == 'olive-ciabatta' && breadName == '올리브 치아바타' && originalPrice == 3600 && discountPrice == 2500 && discountRate == 31);
+    }
+
+    function isValidReservationItem(item) {
+      return item is map &&
+        item.keys().hasAll(['breadName', 'count']) &&
+        item.keys().hasOnly(['breadName', 'count']) &&
+        isAllowedBreadName(item.breadName) &&
+        item.count is int &&
+        item.count >= 1 &&
+        item.count <= 10;
+    }
+
+    function isValidReservationItems(items, totalCount) {
+      return items is list &&
+        items.size() >= 1 &&
+        items.size() <= 3 &&
+        isValidReservationItem(items[0]) &&
+        (items.size() < 2 || isValidReservationItem(items[1])) &&
+        (items.size() < 3 || isValidReservationItem(items[2])) &&
+        (
+          (items.size() == 1 && totalCount == items[0].count) ||
+          (items.size() == 2 && totalCount == items[0].count + items[1].count) ||
+          (items.size() == 3 && totalCount == items[0].count + items[1].count + items[2].count)
+        );
+    }
+
+    function isValidReservation(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'ownerName', 'name', 'breadName', 'count', 'items',
+          'pickupDate', 'pickupTime', 'createdAtText', 'visibility', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'ownerName', 'name', 'breadName', 'count', 'items',
+          'pickupDate', 'pickupTime', 'createdAtText', 'visibility', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerUid is string && isValidId(data.ownerUid) &&
+        data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 60 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 30 &&
+        isAllowedBreadName(data.breadName) &&
+        data.count is int && data.count >= 1 && data.count <= 30 &&
+        isValidReservationItems(data.items, data.count) &&
+        data.pickupDate is string && data.pickupDate.size() == 10 && data.pickupDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.pickupTime is string && data.pickupTime.size() >= 1 && data.pickupTime.size() <= 40 &&
+        data.createdAtText is string && data.createdAtText.size() >= 1 && data.createdAtText.size() <= 30 &&
+        data.visibility is string && data.visibility == 'public' &&
+        data.createdAt is timestamp && data.updatedAt is timestamp;
+    }
+
+    function isValidPromotion(data) {
+      return data.keys().hasAll([
+          'weekKey', 'weekLabel', 'breadId', 'breadName', 'originalPrice', 'discountPrice',
+          'discountRate', 'morningWindow', 'promoNote', 'maxClaims', 'claimedCount',
+          'status', 'updatedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'weekKey', 'weekLabel', 'breadId', 'breadName', 'originalPrice', 'discountPrice',
+          'discountRate', 'morningWindow', 'promoNote', 'maxClaims', 'claimedCount',
+          'status', 'updatedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidWeekKey(data.weekKey) &&
+        data.weekLabel is string && data.weekLabel.size() >= 2 && data.weekLabel.size() <= 30 &&
+        isAllowedBreadId(data.breadId) &&
+        isAllowedBreadName(data.breadName) &&
+        data.originalPrice is int && isMatchingBreadPair(data.breadId, data.breadName, data.originalPrice) &&
+        data.discountPrice is int && data.discountPrice >= 500 && data.discountPrice < data.originalPrice &&
+        data.discountRate is int && data.discountRate >= 1 && data.discountRate <= 90 &&
+        data.morningWindow is string && data.morningWindow.size() >= 1 && data.morningWindow.size() <= 40 &&
+        data.promoNote is string && data.promoNote.size() <= 120 &&
+        data.maxClaims is int && data.maxClaims >= 1 && data.maxClaims <= 100 &&
+        data.claimedCount is int && data.claimedCount >= 0 && data.claimedCount <= data.maxClaims &&
+        data.status is string && (data.status == 'active' || data.status == 'closed') &&
+        isValidId(data.updatedByUid) &&
+        data.createdAt is timestamp && data.updatedAt is timestamp;
+    }
+
+    function isValidPromoClaim(data) {
+      return data.keys().hasAll([
+          'weekKey', 'ownerUid', 'ownerName', 'claimerName', 'breadId', 'breadName',
+          'originalPrice', 'discountPrice', 'claimNumber', 'pickupDate', 'pickupTimeSlot',
+          'status', 'visibility', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'weekKey', 'ownerUid', 'ownerName', 'claimerName', 'breadId', 'breadName',
+          'originalPrice', 'discountPrice', 'claimNumber', 'pickupDate', 'pickupTimeSlot',
+          'status', 'visibility', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidWeekKey(data.weekKey) &&
+        isValidId(data.ownerUid) &&
+        data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 60 &&
+        data.claimerName is string && data.claimerName.size() >= 1 && data.claimerName.size() <= 30 &&
+        isAllowedBreadId(data.breadId) &&
+        isAllowedBreadName(data.breadName) &&
+        data.originalPrice is int && isMatchingBreadPair(data.breadId, data.breadName, data.originalPrice) &&
+        data.discountPrice is int && data.discountPrice >= 500 && data.discountPrice < data.originalPrice &&
+        data.claimNumber is int && data.claimNumber >= 1 && data.claimNumber <= 100 &&
+        data.pickupDate is string && data.pickupDate.size() == 10 && data.pickupDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.pickupTimeSlot is string && data.pickupTimeSlot.size() >= 1 && data.pickupTimeSlot.size() <= 40 &&
+        data.status is string && (data.status == 'reserved' || data.status == 'redeemed') &&
+        data.visibility is string && data.visibility == 'public' &&
+        data.createdAt is timestamp && data.updatedAt is timestamp;
+    }
+
+    // 4. Collections
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && existing().visibility == 'public';
+      allow list: if existing().visibility == 'public';
+
+      allow create: if isVerifiedUser() &&
+        isValidId(reviewId) &&
+        isValidReview(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().likesCount == 0 &&
+        incoming().isBestComment == false &&
+        incoming().bestAwardVoucherTitle == '' &&
+        incoming().visibility == 'public' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isNotWithdrawn(request.auth.uid));
+
+      allow update: if isVerifiedUser() &&
+        isValidId(reviewId) &&
+        isValidReview(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().ownerName == existing().ownerName &&
+        incoming().visibility == 'public' &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'isBestComment',
+              'bestAwardVoucherTitle',
+              'authorName',
+              'nationality',
+              'districtId',
+              'districtName',
+              'placeName',
+              'rating',
+              'content',
+              'updatedAt'
+            ])
+          ) ||
+          (
+            existing().ownerUid == request.auth.uid &&
+            isNotWithdrawn(request.auth.uid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'authorName',
+              'nationality',
+              'districtId',
+              'districtName',
+              'placeName',
+              'rating',
+              'content',
+              'updatedAt'
+            ])
+          ) ||
+          (
+            (isAdmin() || isNotWithdrawn(request.auth.uid)) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+            (
+              (
+                incoming().likesCount == existing().likesCount + 1 &&
+                !exists(/databases/$(database)/documents/reviewLikes/$(reviewId + '__' + request.auth.uid)) &&
+                existsAfter(/databases/$(database)/documents/reviewLikes/$(reviewId + '__' + request.auth.uid))
+              ) ||
+              (
+                incoming().likesCount == existing().likesCount - 1 &&
+                incoming().likesCount >= 0 &&
+                exists(/databases/$(database)/documents/reviewLikes/$(reviewId + '__' + request.auth.uid)) &&
+                !existsAfter(/databases/$(database)/documents/reviewLikes/$(reviewId + '__' + request.auth.uid))
+              )
+            )
+          )
+        );
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(reviewId) &&
+        (isAdmin() || (existing().ownerUid == request.auth.uid && isNotWithdrawn(request.auth.uid)));
+    }
+
+    match /reviewLikes/{likeId} {
+      allow get: if isValidId(likeId) && existing().visibility == 'public';
+      allow list: if isVerifiedUser() && existing().userId == request.auth.uid;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(likeId) &&
+        isValidReviewLike(incoming()) &&
+        likeId == (incoming().reviewId + '__' + request.auth.uid) &&
+        incoming().userId == request.auth.uid &&
+        incoming().visibility == 'public' &&
+        incoming().createdAt == request.time &&
+        (isAdmin() || isNotWithdrawn(request.auth.uid)) &&
+        exists(/databases/$(database)/documents/reviews/$(incoming().reviewId)) &&
+        getAfter(/databases/$(database)/documents/reviews/$(incoming().reviewId)).data.likesCount ==
+          get(/databases/$(database)/documents/reviews/$(incoming().reviewId)).data.likesCount + 1;
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(likeId) &&
+        existing().userId == request.auth.uid &&
+        (isAdmin() || isNotWithdrawn(request.auth.uid)) &&
+        (
+          !exists(/databases/$(database)/documents/reviews/$(existing().reviewId)) ||
+          getAfter(/databases/$(database)/documents/reviews/$(existing().reviewId)).data.likesCount ==
+            get(/databases/$(database)/documents/reviews/$(existing().reviewId)).data.likesCount - 1
+        );
+    }
+
+    match /vouchers/{voucherId} {
+      allow get: if isVerifiedUser() &&
+        isValidId(voucherId) &&
+        (existing().recipientUid == request.auth.uid || isAdmin());
+      allow list: if isAdmin() || (isVerifiedUser() && existing().recipientUid == request.auth.uid);
+
+      allow create: if isAdmin() &&
+        isValidId(voucherId) &&
+        isValidVoucher(incoming()) &&
+        incoming().issuedByUid == request.auth.uid &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/reviews/$(incoming().reviewId));
+
+      allow update: if isVerifiedUser() &&
+        isValidId(voucherId) &&
+        isValidVoucher(incoming()) &&
+        incoming().reviewId == existing().reviewId &&
+        incoming().recipientUid == existing().recipientUid &&
+        incoming().recipientName == existing().recipientName &&
+        incoming().issuedByUid == existing().issuedByUid &&
+        incoming().voucherCode == existing().voucherCode &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'attractionId',
+              'attractionName',
+              'districtName',
+              'discountLabel',
+              'status',
+              'expiresDate',
+              'updatedAt'
+            ])
+          ) ||
+          (
+            existing().recipientUid == request.auth.uid &&
+            isNotWithdrawn(request.auth.uid) &&
+            existing().status == 'active' &&
+            incoming().status == 'used' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(voucherId);
+    }
+
+    match /members/{memberId} {
+      allow get: if isVerifiedUser() && isValidId(memberId) && (request.auth.uid == memberId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(memberId) &&
+        request.auth.uid == memberId &&
+        isValidMember(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().firstLoginAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isNotWithdrawn(memberId));
+
+      allow update: if isVerifiedUser() &&
+        isValidId(memberId) &&
+        request.auth.uid == memberId &&
+        isValidMember(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().firstLoginAt == existing().firstLoginAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'nationality', 'updatedAt']) &&
+        (isAdmin() || isNotWithdrawn(memberId));
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(memberId) &&
+        (request.auth.uid == memberId || isAdmin());
+    }
+
+    match /withdrawnMembers/{memberId} {
+      allow get: if isVerifiedUser() && isValidId(memberId) && (request.auth.uid == memberId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+        isValidId(memberId) &&
+        memberId != request.auth.uid &&
+        isValidWithdrawnMember(incoming()) &&
+        incoming().uid == memberId &&
+        incoming().withdrawnByUid == request.auth.uid &&
+        incoming().withdrawnAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isAdmin() && isValidId(memberId);
+    }
+
+    // Legacy collections retained for security completeness
+    match /reservations/{reservationId} {
+      allow get: if isValidId(reservationId) && existing().visibility == 'public';
+      allow list: if existing().visibility == 'public';
+      allow create: if isVerifiedUser() && isValidId(reservationId) && isValidReservation(incoming()) &&
+        incoming().ownerUid == request.auth.uid && incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (isAdmin() || isNotWithdrawn(request.auth.uid));
+      allow update: if isVerifiedUser() && isValidId(reservationId) && isValidReservation(incoming()) &&
+        incoming().createdAt == existing().createdAt && incoming().visibility == 'public' &&
+        incoming().updatedAt == request.time && (isAdmin() || isNotWithdrawn(request.auth.uid)) &&
+        existing().keys().hasAll(['ownerUid']) && (existing().ownerUid == request.auth.uid || isAdmin()) &&
+        incoming().ownerUid == existing().ownerUid && incoming().ownerName == existing().ownerName &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'breadName', 'count', 'items', 'pickupDate', 'pickupTime', 'createdAtText', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(reservationId) && (isAdmin() || isNotWithdrawn(request.auth.uid)) &&
+        ((existing().keys().hasAll(['ownerUid']) && existing().ownerUid == request.auth.uid) || isAdmin());
+    }
+
+    match /promotions/{weekKey} {
+      allow get: if isValidWeekKey(weekKey);
+      allow list: if existing().status == 'active' || existing().status == 'closed';
+      allow create, update: if isAdmin() && isValidWeekKey(weekKey) && isValidPromotion(incoming());
+      allow delete: if isAdmin() && isValidWeekKey(weekKey);
+    }
+
+    match /promoClaims/{claimId} {
+      allow get: if isValidId(claimId) && existing().visibility == 'public';
+      allow list: if existing().visibility == 'public';
+      allow create, update: if isAdmin() && isValidId(claimId) && isValidPromoClaim(incoming());
+      allow delete: if isAdmin() && isValidId(claimId);
+    }
+  }
+}

@@ -1,0 +1,392 @@
+{
+  "entities": {
+    "Member": {
+      "title": "Member",
+      "description": "Google 로그인 회원 정보 (이름, 국적 및 최초 로그인 시각)",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "회원 Firebase UID",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "description": "회원 이름 (이메일 제외)",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "nationality": {
+          "type": "string",
+          "description": "방문자 국가/지역 표기",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "firstLoginAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "처음 로그인한 서버 시각 (serverTimestamp, 불변)"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "최근 프로필 동기화 서버 시각 (serverTimestamp)"
+        }
+      },
+      "required": [
+        "uid",
+        "name",
+        "firstLoginAt",
+        "updatedAt"
+      ]
+    },
+    "WithdrawnMember": {
+      "title": "WithdrawnMember",
+      "description": "관리자에 의해 탈퇴 처리된 회원 차단 기록 (이메일 제외)",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "탈퇴 처리된 회원 Firebase UID",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "description": "회원 이름 (이메일 제외)",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "withdrawnAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "탈퇴 처리 서버 시각 (serverTimestamp)"
+        },
+        "withdrawnByUid": {
+          "type": "string",
+          "description": "탈퇴를 처리한 관리자 Firebase UID",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "uid",
+        "name",
+        "withdrawnAt",
+        "withdrawnByUid"
+      ]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "서울시 각 구별 인기 장소 외국인 방문 소감글",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "작성자 Firebase UID",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "ownerName": {
+          "type": "string",
+          "description": "작성자 Google 표시 이름 (이메일 제외)",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "authorName": {
+          "type": "string",
+          "description": "화면에 표기되는 작성자 닉네임",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "nationality": {
+          "type": "string",
+          "description": "방문자 국가명",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "districtId": {
+          "type": "string",
+          "description": "서울시 자치구 영문 식별자",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "districtName": {
+          "type": "string",
+          "description": "서울시 자치구 한글명 (예: 종로구, 중구, 송파구)",
+          "minLength": 2,
+          "maxLength": 30
+        },
+        "placeName": {
+          "type": "string",
+          "description": "방문한 서울 인기 장소 이름",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "rating": {
+          "type": "integer",
+          "description": "방문 만족도 별점 (1~5)"
+        },
+        "content": {
+          "type": "string",
+          "description": "방문 소감글 본문",
+          "minLength": 5,
+          "maxLength": 500
+        },
+        "likesCount": {
+          "type": "integer",
+          "description": "추천/공감 수 (0 이상, reviewLikes와 원자적 동기화)"
+        },
+        "isBestComment": {
+          "type": "boolean",
+          "description": "베스트 댓글 선정 여부 (관리자만 변경)"
+        },
+        "bestAwardVoucherTitle": {
+          "type": "string",
+          "description": "베스트 댓글 선정 시 안내되는 할인권 혜택명",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "visibility": {
+          "type": "string",
+          "description": "공개 게시판 공유 범위",
+          "enum": [
+            "public"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "서버 생성 시각 (serverTimestamp)"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "서버 수정 시각 (serverTimestamp)"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "ownerName",
+        "authorName",
+        "nationality",
+        "districtId",
+        "districtName",
+        "placeName",
+        "rating",
+        "content",
+        "likesCount",
+        "isBestComment",
+        "bestAwardVoucherTitle",
+        "visibility",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReviewLike": {
+      "title": "ReviewLike",
+      "description": "소감글 추천/공감 참여 기록 (문서 ID: {reviewId}__{uid})",
+      "type": "object",
+      "properties": {
+        "reviewId": {
+          "type": "string",
+          "description": "대상 소감글 문서 ID",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "description": "추천을 누른 회원 Firebase UID",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "visibility": {
+          "type": "string",
+          "description": "조회 범위",
+          "enum": [
+            "public"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "서버 생성 시각 (serverTimestamp)"
+        }
+      },
+      "required": [
+        "reviewId",
+        "userId",
+        "visibility",
+        "createdAt"
+      ]
+    },
+    "AttractionVoucher": {
+      "title": "AttractionVoucher",
+      "description": "베스트 댓글 선정 외국인에게 발급되는 서울 인기 방문지 할인권",
+      "type": "object",
+      "properties": {
+        "reviewId": {
+          "type": "string",
+          "description": "선정된 소감글 ID",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "recipientUid": {
+          "type": "string",
+          "description": "수혜 회원 Firebase UID",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "recipientName": {
+          "type": "string",
+          "description": "수혜 회원 이름 (이메일 제외)",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "attractionId": {
+          "type": "string",
+          "description": "할인권 대상 인기 방문지 ID",
+          "enum": [
+            "namsan-tower",
+            "lotte-tower",
+            "lotte-world",
+            "gyeongbokgung-hanbok"
+          ]
+        },
+        "attractionName": {
+          "type": "string",
+          "description": "할인권 대상 인기 방문지 이름",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "districtName": {
+          "type": "string",
+          "description": "방문지 소재 자치구",
+          "minLength": 2,
+          "maxLength": 30
+        },
+        "discountLabel": {
+          "type": "string",
+          "description": "할인율/혜택 문구",
+          "minLength": 2,
+          "maxLength": 30
+        },
+        "voucherCode": {
+          "type": "string",
+          "description": "고유 할인권 코드 (수혜자 및 관리자만 열람)",
+          "minLength": 6,
+          "maxLength": 30
+        },
+        "status": {
+          "type": "string",
+          "description": "할인권 사용 상태",
+          "enum": [
+            "active",
+            "used"
+          ]
+        },
+        "issuedByUid": {
+          "type": "string",
+          "description": "발급한 관리자 Firebase UID",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "expiresDate": {
+          "type": "string",
+          "description": "할인권 유효기간 (YYYY-MM-DD)",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "발급 시각 (serverTimestamp)"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "상태 변경 시각 (serverTimestamp)"
+        }
+      },
+      "required": [
+        "reviewId",
+        "recipientUid",
+        "recipientName",
+        "attractionId",
+        "attractionName",
+        "districtName",
+        "discountLabel",
+        "voucherCode",
+        "status",
+        "issuedByUid",
+        "expiresDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Reservation": {
+      "title": "Reservation",
+      "description": "기존 호환용 예약 컬렉션 스키마",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "visibility": { "type": "string", "enum": ["public"] }
+      },
+      "required": ["ownerUid", "visibility"]
+    },
+    "WeeklyPromotion": {
+      "title": "WeeklyPromotion",
+      "description": "기존 호환용 프로모션 스키마",
+      "type": "object",
+      "properties": {
+        "weekKey": { "type": "string", "minLength": 7, "maxLength": 10 }
+      },
+      "required": ["weekKey"]
+    },
+    "PromoClaim": {
+      "title": "PromoClaim",
+      "description": "기존 호환용 프로모션 신청 스키마",
+      "type": "object",
+      "properties": {
+        "weekKey": { "type": "string", "minLength": 7, "maxLength": 10 }
+      },
+      "required": ["weekKey"]
+    }
+  },
+  "firestore": {
+    "/members/{memberId}": {
+      "schema": { "$ref": "#/entities/Member" },
+      "description": "Google 로그인 회원 프로필 (본인 및 단일 관리자만 열람)"
+    },
+    "/withdrawnMembers/{memberId}": {
+      "schema": { "$ref": "#/entities/WithdrawnMember" },
+      "description": "탈퇴 차단 회원 목록 (본인 및 단일 관리자만 열람)"
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "서울시 각 구별 인기 장소 외국인 방문 소감글 게시판"
+    },
+    "/reviewLikes/{likeId}": {
+      "schema": { "$ref": "#/entities/ReviewLike" },
+      "description": "소감글 1인 1추천 기록 (문서 ID: {reviewId}__{uid})"
+    },
+    "/vouchers/{voucherId}": {
+      "schema": { "$ref": "#/entities/AttractionVoucher" },
+      "description": "베스트 댓글 선정자 서울 인기 방문지 할인권 (수혜자 본인 및 단일 관리자만 열람)"
+    },
+    "/reservations/{reservationId}": {
+      "schema": { "$ref": "#/entities/Reservation" },
+      "description": "기존 호환용 컬렉션"
+    },
+    "/promotions/{weekKey}": {
+      "schema": { "$ref": "#/entities/WeeklyPromotion" },
+      "description": "기존 호환용 컬렉션"
+    },
+    "/promoClaims/{claimId}": {
+      "schema": { "$ref": "#/entities/PromoClaim" },
+      "description": "기존 호환용 컬렉션"
+    }
+  }
+}

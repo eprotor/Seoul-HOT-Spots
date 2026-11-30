@@ -1,0 +1,8 @@
+{
+  "name": "더모닝밀",
+  "description": "출근길 든든한 하루를 여는 동네 빵집 아침빵. 매일 아침 구워내는 신선한 빵 3종과 영업시간 안내.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
